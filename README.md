@@ -1,3 +1,16 @@
+# zhishui 的作品合集
+
+本仓库是一个合集，收录两个独立的实验性项目，各自有完整的目录与文档：
+
+| 子项目 | 目录 | 一句话 | 技术栈 |
+|---|---|---|---|
+| 照片补方形 · photo-square-fill | 根目录 | 把竖版照片用原图像素延展补成 1:1 画布，不生成、不改主体 | Python · numpy · Pillow |
+| 身体涂鸦 · body-doodle | [`body-doodle/`](body-doodle/) | 在写实人体上直接绘画的网页小游戏，可打包成单文件离线打开 | Three.js · WebGL · CanvasTexture |
+
+两个项目互不依赖，可分别独立使用。下方是「照片补方形」的完整说明；「身体涂鸦」的说明见 [`body-doodle/README.md`](body-doodle/README.md)。
+
+---
+
 # 照片补方形 · photo-square-fill
 
 把竖版照片放进 1:1 画布，左右两侧的空白用**照片自己的像素**延展成一片氛围，而不是贴一块色块或加一个相框。
@@ -96,6 +109,7 @@ python 批量补方形.py 某个目录 -n "通用性验证"
 批量补方形.py        批量跑 + 通用性总览
 legacy/             早期四方案实验版, 仅作留档
 examples/           成品示例
+body-doodle/        身体涂鸦网页游戏（合集子项目，详见其 README）
 ```
 
 ## License

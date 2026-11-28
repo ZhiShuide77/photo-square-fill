@@ -1,0 +1,30 @@
+import { chromium } from 'playwright';
+const b = await chromium.launch({ channel: 'chrome' });
+const p = await b.newPage({ viewport: { width: 1100, height: 860 } });
+const logs = [];
+p.on('pageerror', (e) => logs.push('[err] ' + e.message));
+await p.goto('http://127.0.0.1:4180/index.html?t=' + Date.now(), { waitUntil: 'domcontentloaded' });
+await p.waitForFunction(() => window.__app?.ready, { timeout: 60000 });
+await p.evaluate(() => document.querySelector('[data-body="nude-f"]').click());
+await p.waitForTimeout(2000);
+await p.evaluate(() => window.__app.setFocus('upper'));
+await p.waitForTimeout(1600);
+const c = await p.evaluate(() => {
+  const v = window.__app.parts[0].mesh.position.clone(); v.set(0, 1.25, 0.12); v.project(window.__app.camera);
+  const r = document.getElementById('gl').getBoundingClientRect();
+  return { x: r.left+(v.x*0.5+0.5)*r.width, y: r.top+(-v.y*0.5+0.5)*r.height };
+});
+await p.evaluate(() => { const el=document.getElementById('size'); el.value='34'; el.dispatchEvent(new Event('input',{bubbles:true})); });
+await p.mouse.move(c.x, c.y); await p.waitForTimeout(300);
+await p.screenshot({ path: 'shots/skin-hover.png', clip: { x: c.x-110, y: c.y-90, width: 220, height: 180 } });
+await p.mouse.down(); await p.waitForTimeout(400);
+await p.screenshot({ path: 'shots/skin-press.png', clip: { x: c.x-110, y: c.y-90, width: 220, height: 180 } });
+const perf = await p.evaluate(async () => {
+  const t=[]; let last=performance.now();
+  await new Promise(res=>{let n=0;const step=()=>{const now=performance.now();t.push(now-last);last=now;n++;if(n<60)requestAnimationFrame(step);else res();};requestAnimationFrame(step);});
+  t.sort((a,b)=>a-b); return { median:+t[30].toFixed(1), p95:+t[57].toFixed(1) };
+});
+await p.mouse.up(); await p.waitForTimeout(400);
+await p.screenshot({ path: 'shots/skin-release.png', clip: { x: c.x-110, y: c.y-90, width: 220, height: 180 } });
+console.log(JSON.stringify({ perf, logs }));
+await b.close();

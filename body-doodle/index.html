@@ -1,0 +1,345 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
+<title>涂鸦人偶 · Body Doodle</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='15' fill='%23E4D3B4'/%3E%3Cpath d='M11 12q5 5 10 0' stroke='%23C0552F' stroke-width='3' fill='none' stroke-linecap='round'/%3E%3C/svg%3E">
+<style>
+  :root {
+    --paper: #f7f3e9;
+    --card: #ffffff;
+    --ink: #2c2c2a;
+    --muted: #8a8578;
+    --line: rgba(44, 44, 42, 0.12);
+    --accent: #c0552f;
+    --accent-soft: #f8e7de;
+    --radius: 12px;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { height: 100%; margin: 0; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", "Segoe UI", sans-serif;
+    background: var(--paper);
+    color: var(--ink);
+    overflow: hidden;
+    font-size: 14px;
+  }
+  #app { height: 100dvh; display: grid; grid-template-rows: 54px 1fr; }
+
+  /* ---------- 顶栏 ---------- */
+  header {
+    display: flex; align-items: center; gap: 14px;
+    padding: 0 16px; border-bottom: 1px solid var(--line);
+    background: rgba(255, 255, 255, 0.6);
+  }
+  .brand { display: flex; align-items: baseline; gap: 8px; }
+  .brand h1 { font-size: 15px; font-weight: 600; margin: 0; letter-spacing: 0.02em; }
+  .brand .tag { font-size: 10px; letter-spacing: 0.14em; color: var(--muted); text-transform: uppercase; }
+  .modes { display: flex; gap: 2px; padding: 2px; background: rgba(44,44,42,0.05); border-radius: 8px; }
+  .modes button {
+    border: 0; background: transparent; font: inherit; font-size: 12px;
+    color: var(--muted); padding: 4px 11px; border-radius: 6px; cursor: default;
+  }
+  .modes button.active { background: #fff; color: var(--ink); box-shadow: 0 1px 2px rgba(0,0,0,0.06); }
+  .modes button[disabled] { opacity: 0.42; }
+  .actions { margin-left: auto; display: flex; align-items: center; gap: 6px; }
+  .btn {
+    font: inherit; font-size: 12.5px; padding: 6px 13px; border-radius: 8px; cursor: pointer;
+    border: 1px solid var(--line); background: #fff; color: var(--ink); transition: 0.15s;
+  }
+  .btn:hover:not(:disabled) { border-color: rgba(44,44,42,0.28); }
+  .btn:disabled { opacity: 0.32; cursor: not-allowed; }
+  .btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .btn.primary:hover { background: #a94a28; }
+  .btn.text { border-color: transparent; background: transparent; color: var(--muted); }
+  .btn.text:hover:not(:disabled) { color: var(--ink); background: rgba(44,44,42,0.045); }
+
+  /* ---------- 主体 ---------- */
+  main { display: grid; grid-template-columns: 66px minmax(0, 1fr) 216px; overflow: hidden; }
+
+  #tools {
+    border-right: 1px solid var(--line);
+    display: flex; flex-direction: column; align-items: center;
+    gap: 7px; padding: 12px 0; background: rgba(255,255,255,0.35);
+  }
+  .tool {
+    width: 44px; height: 42px; border-radius: 11px; border: 1px solid transparent;
+    background: transparent; color: #6b6656; font: inherit; font-size: 13px; cursor: pointer;
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px;
+    transition: 0.15s;
+  }
+  .tool .dot { font-size: 9px; color: var(--muted); letter-spacing: 0.02em; }
+  .tool:hover:not(:disabled) { background: rgba(44,44,42,0.05); }
+  .tool.active { background: var(--accent-soft); border-color: rgba(192,85,47,0.3); color: var(--accent); }
+  .tool.active .dot { color: rgba(192,85,47,0.7); }
+  .tool[disabled] { opacity: 0.3; cursor: not-allowed; }
+  .tool-sep { width: 26px; height: 1px; background: var(--line); margin: 4px 0; }
+
+  #stage { position: relative; overflow: hidden; background: var(--paper); }
+  #gl { display: block; width: 100%; height: 100%; touch-action: none; cursor: none; }
+  #stage.rotating #gl { cursor: grab; }
+  #stage::after {
+    content: ""; position: absolute; inset: 0; pointer-events: none;
+    background: radial-gradient(115% 90% at 50% 42%, rgba(255,255,255,0) 52%, rgba(146,132,105,0.11) 100%);
+  }
+
+  #cursor {
+    position: absolute; left: 0; top: 0; width: 18px; height: 18px;
+    border: 1.5px solid rgba(40,40,38,0.7); border-radius: 50%;
+    box-shadow: 0 0 0 1.5px rgba(255,255,255,0.55);
+    transform: translate(-50%, -50%); pointer-events: none; opacity: 0;
+    transition: opacity 0.18s;
+  }
+  #cursor.on { opacity: 1; }
+
+  #hint {
+    position: absolute; left: 16px; bottom: 16px; pointer-events: none;
+    font-size: 12px; color: #7d7869; background: rgba(255,255,255,0.72);
+    border: 1px solid rgba(224,216,198,0.9); border-radius: 999px; padding: 6px 13px;
+    backdrop-filter: blur(6px); transition: opacity 0.5s;
+  }
+  #hint.hide { opacity: 0; }
+
+  #viewbar {
+    position: absolute; right: 14px; top: 14px;
+    display: flex; flex-direction: column; gap: 6px; align-items: flex-end;
+  }
+  .vrow {
+    display: flex; gap: 2px; padding: 3px; border-radius: 9px;
+    background: rgba(255,255,255,0.74); border: 1px solid rgba(224,216,198,0.9);
+    backdrop-filter: blur(8px);
+  }
+  .vrow button {
+    font: inherit; font-size: 11.5px; padding: 4px 9px; border-radius: 6px; cursor: pointer;
+    border: 0; background: transparent; color: #6b6656; transition: 0.15s;
+  }
+  .vrow button:hover { background: rgba(44,44,42,0.06); color: var(--ink); }
+  .vrow button.active { background: var(--ink); color: #fff; }
+
+  #panel {
+    border-left: 1px solid var(--line); background: rgba(255,255,255,0.6);
+    padding: 14px 16px; overflow-y: auto;
+    display: flex; flex-direction: column; gap: 16px;
+  }
+  .sec-label { font-size: 11px; color: var(--muted); margin-bottom: 8px; letter-spacing: 0.04em; }
+  #bodies { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+  #cursors { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+  #skins { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+  .skin-chip {
+    display: flex; align-items: center; gap: 5px; justify-content: center;
+    font: inherit; font-size: 10.5px; padding: 5px 2px; border-radius: 7px; cursor: pointer;
+    border: 1px solid var(--line); background: #fff; color: #6b6656; transition: 0.15s;
+  }
+  .skin-chip i { width: 12px; height: 12px; border-radius: 50%; border: 1px solid rgba(0,0,0,0.12); flex: none; }
+  .skin-chip:hover { border-color: rgba(44,44,42,0.3); }
+  .skin-chip.active { background: var(--ink); border-color: var(--ink); color: #fff; }
+  #bodies .chip:first-child { grid-column: span 2; }
+  .chip {
+    font: inherit; font-size: 11.5px; padding: 6px 2px; border-radius: 7px; cursor: pointer;
+    border: 1px solid var(--line); background: #fff; color: #6b6656; transition: 0.15s;
+  }
+  .chip:hover { border-color: rgba(44,44,42,0.3); }
+  .chip.active { background: var(--ink); border-color: var(--ink); color: #fff; }
+  #palette { display: grid; grid-template-columns: repeat(4, 1fr); gap: 9px; }
+  .sw {
+    width: 100%; aspect-ratio: 1; border-radius: 50%; border: 2px solid transparent;
+    cursor: pointer; padding: 0; position: relative; transition: transform 0.12s;
+  }
+  .sw:hover { transform: scale(1.08); }
+  .sw.active { border-color: #fff; box-shadow: 0 0 0 1.5px rgba(44,44,42,0.55); }
+  .custom-row { display: flex; align-items: center; gap: 8px; margin-top: 10px; }
+  .custom-row input[type="color"] {
+    width: 28px; height: 28px; padding: 0; border: 1px solid var(--line);
+    border-radius: 50%; background: #fff; cursor: pointer;
+  }
+  .custom-row span { font-size: 11.5px; color: var(--muted); }
+
+  .slider-head { display: flex; justify-content: space-between; font-size: 11px; color: var(--muted); margin-bottom: 5px; }
+  .slider-head b { color: var(--ink); font-weight: 500; font-variant-numeric: tabular-nums; }
+  input[type="range"] { -webkit-appearance: none; appearance: none; width: 100%; height: 16px; background: transparent; }
+  input[type="range"]::-webkit-slider-runnable-track { height: 3px; background: rgba(44,44,42,0.15); border-radius: 2px; }
+  input[type="range"]::-webkit-slider-thumb {
+    -webkit-appearance: none; width: 14px; height: 14px; margin-top: -5.5px;
+    border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 3px #fff; cursor: pointer;
+  }
+
+  .note {
+    font-size: 11.5px; line-height: 1.65; color: #7d7869;
+    background: rgba(255,255,255,0.75); border: 1px solid rgba(224,216,198,0.8);
+    border-radius: 10px; padding: 10px 11px;
+  }
+  .note b { font-weight: 500; color: #5a5546; }
+  #panelToggle { display: none; }
+
+  @media (max-width: 900px) {
+    #app { grid-template-rows: 50px 1fr; }
+    header { padding: 0 12px; gap: 8px; }
+    .brand .tag { display: none; }
+    .modes { display: none; }
+    main { grid-template-columns: 1fr; grid-template-rows: 1fr auto; }
+    #stage { grid-row: 1; }
+    #tools { grid-row: 2;
+      border-right: 0; border-top: 1px solid var(--line);
+      flex-direction: row; justify-content: flex-start; gap: 6px;
+      padding: 8px 12px; overflow-x: auto; background: rgba(255,255,255,0.75);
+    }
+    .tool { width: 42px; height: 40px; flex: 0 0 auto; }
+    .tool-sep { width: 1px; height: 24px; margin: 0 3px; }
+    #panel {
+      position: fixed; left: 0; right: 0; bottom: 57px; z-index: 20;
+      border-left: 0; border-top: 1px solid var(--line);
+      border-radius: 16px 16px 0 0; background: #fff;
+      box-shadow: 0 -8px 28px rgba(60,52,38,0.14);
+      transform: translateY(130%); transition: transform 0.26s ease; max-height: 40vh;
+      padding: 12px 14px; gap: 12px;
+    }
+    #palette { grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 7px; }
+    .sec-label { margin-bottom: 6px; }
+    .note { display: none; }
+    #panel.open { transform: translateY(0); }
+    #panelToggle {
+      display: block; position: absolute; right: 14px; bottom: 14px; z-index: 15;
+      font: inherit; font-size: 12.5px; padding: 8px 16px; border-radius: 999px;
+      border: 1px solid var(--line); background: #fff; color: var(--ink);
+      box-shadow: 0 3px 12px rgba(60,52,38,0.12);
+    }
+    #hint { display: none; }
+  }
+</style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <div class="brand">
+      <h1>涂鸦人偶</h1>
+      <span class="tag">Body Doodle</span>
+    </div>
+    <div class="modes">
+      <button class="active">自由创作</button>
+      <button disabled title="即将上线">主题挑战</button>
+    </div>
+    <div class="actions">
+      <button class="btn text" id="btnUndo" disabled>撤销</button>
+      <button class="btn text" id="btnRedo" disabled>重做</button>
+      <button class="btn text" id="btnClear" disabled>清空</button>
+      <button class="btn primary" id="btnSave">保存图片</button>
+    </div>
+  </header>
+
+  <main>
+    <nav id="tools">
+      <button class="tool active" data-tool="pen">笔<span class="dot">马克</span></button>
+      <button class="tool" data-tool="eraser">擦<span class="dot">还原</span></button>
+      <button class="tool" data-tool="pinch">捏<span class="dot">拉伸</span></button>
+      <button class="tool" data-tool="rotate">转<span class="dot">视角</span></button>
+      <div class="tool-sep"></div>
+      <button class="tool" disabled title="M2 上线">喷</button>
+      <button class="tool" disabled title="M2 上线">水</button>
+      <button class="tool" disabled title="M2 上线">粉</button>
+      <button class="tool" disabled title="M2 上线">章</button>
+    </nav>
+
+    <div id="stage">
+      <canvas id="gl"></canvas>
+      <div id="cursor"></div>
+      <div id="hint">按住左键直接在身上画 · 空白处拖动转模特 · 滚轮缩放 · 中键平移</div>
+      <div id="viewbar">
+        <div class="vrow">
+          <button data-focus="full" class="active">全身</button>
+          <button data-focus="head">头部</button>
+          <button data-focus="upper">上身</button>
+          <button data-focus="lower">下身</button>
+        </div>
+        <div class="vrow">
+          <button data-view="front" class="active">正</button>
+          <button data-view="back">背</button>
+          <button data-view="left">左</button>
+          <button data-view="right">右</button>
+        </div>
+      </div>
+      <button id="panelToggle">调色</button>
+    </div>
+
+    <aside id="panel">
+      <div>
+        <div class="sec-label">肌肤载体</div>
+        <div id="bodies">
+          <button class="chip active" data-body="blender-f">写实基底·女</button>
+          <button class="chip" data-body="blender-m">写实基底·男</button>
+        </div>
+        <div class="sec-label" style="margin-top:10px;">肤色</div>
+        <div id="skins"></div>
+      </div>
+
+      <div>
+        <div class="sec-label">体型调节</div>
+        <div class="slider-head"><span>身高</span><b id="shapeHeightVal">100%</b></div>
+        <input type="range" id="shapeHeight" min="85" max="115" value="100" step="1" />
+        <div class="slider-head" style="margin-top:8px;"><span>体格</span><b id="shapeBuildVal">0</b></div>
+        <input type="range" id="shapeBuild" min="-100" max="100" value="0" step="2" />
+        <div class="slider-head" style="margin-top:8px;"><span>肌肉</span><b id="shapeMuscleVal">0</b></div>
+        <input type="range" id="shapeMuscle" min="0" max="100" value="0" step="2" />
+        <div class="slider-head" style="margin-top:8px;"><span>肩宽</span><b id="shapeShoulderVal">0</b></div>
+        <input type="range" id="shapeShoulder" min="-100" max="100" value="0" step="2" />
+        <button class="chip" id="shapeReset" style="width:100%; margin-top:9px;">恢复标准体型</button>
+      </div>
+
+      <div>
+        <div class="sec-label">颜色</div>
+        <div id="palette">
+          <button class="sw active" data-color="#D4537E" style="background:#D4537E"></button>
+          <button class="sw" data-color="#D85A30" style="background:#D85A30"></button>
+          <button class="sw" data-color="#EF9F27" style="background:#EF9F27"></button>
+          <button class="sw" data-color="#97C459" style="background:#97C459"></button>
+          <button class="sw" data-color="#1D9E75" style="background:#1D9E75"></button>
+          <button class="sw" data-color="#378ADD" style="background:#378ADD"></button>
+          <button class="sw" data-color="#7F77DD" style="background:#7F77DD"></button>
+          <button class="sw" data-color="#2C2C2A" style="background:#2C2C2A"></button>
+        </div>
+        <div class="custom-row">
+          <input type="color" id="customColor" value="#d4537e" />
+          <span>自定义颜色</span>
+        </div>
+      </div>
+
+      <div>
+        <div class="slider-head"><span>笔粗</span><b id="sizeVal">8</b></div>
+        <input type="range" id="size" min="1" max="30" value="8" step="1" />
+      </div>
+
+      <div>
+        <div class="sec-label">光标</div>
+        <div id="cursors">
+          <button class="chip active" data-cursor="dot">点</button>
+          <button class="chip" data-cursor="cross">十字</button>
+          <button class="chip" data-cursor="ring">圆环</button>
+        </div>
+      </div>
+
+      <div>
+        <div class="slider-head"><span>不透明度</span><b id="alphaVal">100%</b></div>
+        <input type="range" id="alpha" min="15" max="100" value="100" step="1" />
+      </div>
+
+      <div class="note">
+        <b>笔</b>：不透明马克笔，叠色会覆盖。<br />
+        <b>擦</b>：擦回肤色，不会擦出洞。<br />
+        <b>捏</b>：按住皮肤拉起，松手弹回原状。<br />
+        <b>转</b>：锁定画笔，切换成转动视角。
+      </div>
+    </aside>
+  </main>
+</div>
+
+<script type="importmap">
+{
+  "imports": {
+    "three": "./vendor/three.module.js",
+    "three/addons/controls/OrbitControls.js": "./vendor/OrbitControls.js"
+  }
+}
+</script>
+<script type="module" src="./src/main.js?v=anny1"></script>
+</body>
+</html>

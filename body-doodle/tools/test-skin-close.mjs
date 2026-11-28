@@ -1,0 +1,14 @@
+import { chromium } from 'playwright';
+const b=await chromium.launch({channel:'chrome'});
+const p=await b.newPage({viewport:{width:1100,height:860},deviceScaleFactor:2});
+const logs=[];p.on('pageerror',e=>logs.push('[err] '+e.message));
+await p.goto('http://127.0.0.1:4180/index.html?t='+Date.now(),{waitUntil:'domcontentloaded'});
+await p.waitForFunction(()=>window.__app?.ready,{timeout:60000});
+await p.evaluate(()=>document.querySelector('[data-body="nude-f"]').click());
+await p.waitForTimeout(2200);
+await p.evaluate(()=>{const c=window.__app.cam;c.targetGoal.set(0,1.22,0);c.distGoal=0.62;c.pitchGoal=0.06;});
+await p.waitForTimeout(1600);
+const box=await p.locator('#gl').boundingBox();
+await p.screenshot({path:'shots/skin-close.png',clip:{x:box.x+box.width*0.28,y:box.y+box.height*0.2,width:box.width*0.44,height:box.height*0.5}});
+console.log(JSON.stringify({logs}));
+await b.close();
